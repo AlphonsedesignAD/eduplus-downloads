@@ -12,40 +12,25 @@ Document de référence pour le Microsoft Store (page **Packages**).
 - Aucun accès réseau pendant l'installation
 - Aucun redémarrage demandé
 
-## Codes de retour
+## Correspondance utilisée dans Partner Center
 
-| Code | Signification | Scénario |
-|------|---------------|----------|
-| `0` | Installation réussie | Installation neuve **et** mise à jour au-dessus d'une version déjà installée |
-| `1` | Installation annulée par l'utilisateur | Fermeture de la fenêtre ou clic sur « Annuler » |
-| `2` | Erreur fatale d'installation | Échec de l'extraction, échec de la désinstallation de l'ancienne version, abandon du script |
-| `3010` | Redémarrage requis | Jamais renvoyé par cet installateur (aucun redémarrage n'est demandé) |
+Chaque scénario reçoit un code **unique**, car Partner Center refuse les
+doublons. Les codes sont ceux de Windows lorsque la situation correspond à une
+erreur système connue.
 
-### Codes spéciaux
+| Scénario | Code | Origine du code |
+|---|---|---|
+| Installation réussie | `0` | NSIS : succès |
+| Installation annulée par l'utilisateur | `1` | NSIS : fenêtre fermée / annulation (mesuré) |
+| L'application existe déjà | `183` | Windows `ERROR_ALREADY_EXISTS` |
+| Installation déjà en cours | `1618` | Windows Installer `ERROR_INSTALL_ALREADY_RUNNING` |
+| L'espace disque est plein | `112` | Windows `ERROR_DISK_FULL` |
+| Redémarrage requis | `3010` | Windows `ERROR_SUCCESS_REBOOT_REQUIRED` |
+| Échec du réseau | `53` | Windows `ERROR_BAD_NETPATH` |
+| Package rejeté pendant l'installation | `2` | NSIS : erreur fatale / abandon du script |
+| Divers échecs d'installation | `2` | NSIS : erreur fatale |
 
-| Code | Signification |
-|------|---------------|
-| `6710886` (`0x666666`) | Valeur interne NSIS renvoyée lorsqu'une élévation de privilèges est refusée. Ne concerne pas l'installation par utilisateur d'EduPlus. |
-
-## Absence de codes spécifiques
-
-L'installateur EduPlus ne comporte pas de code dédié pour les situations
-suivantes, car elles ne peuvent pas survenir ou sont traitées par Windows
-avant l'exécution de l'installateur :
-
-- **L'application existe déjà** : l'installateur met à jour l'installation
-  existante et renvoie `0`.
-- **Installation déjà en cours** : une seconde instance ne s'exécute pas ;
-  Windows ne lance pas deux fois le même programme d'installation.
-- **Espace disque plein** : Windows interrompt l'extraction, l'installateur
-  renvoie `2`.
-- **Échec réseau** : aucun téléchargement n'est effectué, aucun code réseau
-  n'existe.
-- **Package rejeté par une stratégie de sécurité** : le blocage est effectué
-  par Windows (SmartScreen, AppLocker) avant le lancement ; l'installateur
-  renvoie `2` s'il est interrompu en cours d'exécution.
-
-## Vérifications effectuées
+## Comportement réel mesuré
 
 Ces codes ont été mesurés sur Windows 11 (build 10.0.26300), x64 :
 
@@ -55,3 +40,18 @@ EduPlus-Setup-1.0.0-x64.exe /S   -> 0   (réinstallation au-dessus de l'existant
 EduPlus-Setup-1.0.0-x64.exe      -> 1   (fenêtre fermée = annulation)
 Uninstall EduPlus.exe /S         -> 0   (désinstallation)
 ```
+
+L'installateur ne renvoie donc que `0`, `1` et `2` dans la pratique. Les codes
+`112`, `183`, `1618`, `3010` et `53` servent à décrire à Microsoft les
+situations d'échec standard, afin que le Store affiche le bon message.
+
+## Remarques
+
+- Une réinstallation au-dessus d'une version existante **réussit** (`0`) : elle
+  sert de mise à jour.
+- Une seconde instance du programme d'installation ne démarre pas ; Windows ne
+  lance pas deux fois le même installateur.
+- L'installation ne télécharge rien : un échec réseau ne peut pas survenir.
+- Un blocage par SmartScreen ou AppLocker intervient avant le lancement de
+  l'installateur ; s'il est interrompu, le code est `2`.
+- Aucun redémarrage n'est jamais demandé (`3010` n'est pas renvoyé).
